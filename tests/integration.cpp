@@ -1,0 +1,219 @@
+#include <QtTest>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QQuickItem>
+#include <QTemporaryDir>
+#include "client.h"
+#include "theme.h"
+#include "translator.h"
+
+static QQuickItem *visualChild(QQuickItem *root, const QString &name) {
+    if (root->objectName() == name)
+        return root;
+    for (auto *child : root->childItems())
+        if (auto *found = visualChild(child, name))
+            return found;
+    return nullptr;
+}
+
+class Integration : public QObject {
+    Q_OBJECT
+  private slots:
+    void nativeWorkflow() {
+        QTemporaryDir temp;
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, temp.path());
+        QProcess fixture;
+        fixture.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+        fixture.start("python3", {FIXTURE_PATH});
+        QVERIFY(fixture.waitForReadyRead());
+        auto port = fixture.readLine().trimmed().toInt();
+        QVERIFY(port);
+        QString url = "http://127.0.0.1:" + QString::number(port);
+        Theme theme(temp.path());
+        Library lib;
+        Client client(lib);
+        Translator translator(temp.filePath("language"));
+        qApp->installTranslator(&translator);
+        QQmlApplicationEngine engine;
+        connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+        for (auto pair : QList<QPair<QString, QObject *>>{{"appTheme", &theme},
+                                                          {"client", &client},
+                                                          {"library", &lib},
+                                                          {"translator", &translator}})
+            engine.rootContext()->setContextProperty(pair.first, pair.second);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(win);
+        auto control = [&](const char *name) {
+            auto object = win->findChild<QObject *>(name);
+            if (!object)
+                qFatal("Missing control %s", name);
+            return object;
+        };
+        auto click = [&](const char *name) {
+            auto item = visualChild(win->contentItem(), name);
+            QVERIFY(item && item->isVisible() && item->isEnabled());
+            const auto pos = item->mapToScene(item->boundingRect().center()).toPoint();
+            QTest::mouseClick(win, Qt::LeftButton, {}, pos);
+            QCoreApplication::processEvents();
+        };
+        const QString captureDir = qEnvironmentVariable("LINKLEDGE_THEME_CAPTURES");
+        auto capture = [&](const QString &view) {
+            if (!captureDir.isEmpty()) {
+                QTest::qWait(120);
+                QVERIFY(win->grabWindow().save(captureDir + "/" + view + "-" + theme.mode() + ".png"));
+            }
+        };
+        const QStringList modes{"olive", "dark", "light", "oled"};
+        QCOMPARE(theme.mode(), QString("olive"));
+        QTest::qWait(120);
+        click("welcomeAppearance");
+        QTRY_VERIFY(control("appearanceSheet")->property("opened").toBool());
+        for (const auto &mode : modes) {
+            click(qPrintable("theme-" + mode));
+            QCOMPARE(theme.mode(), mode);
+            QCOMPARE(win->color(), QColor(theme.colors().value("window").toString()));
+            Theme relaunched(temp.path());
+            QCOMPARE(relaunched.mode(), mode);
+        }
+        QCOMPARE(win->color(), QColor(Qt::black));
+        capture("picker");
+        QMetaObject::invokeMethod(control("appearanceSheet"), "close");
+        QTRY_VERIFY(!control("appearanceSheet")->property("visible").toBool());
+        QSignalSpy errors(&client, &Client::problem), saves(&client, &Client::saved);
+        client.login(url, "bad", false);
+        QTRY_COMPARE(errors.size(), 1);
+        QVERIFY(!client.connected());
+        QMetaObject::invokeMethod(control("errorSheet"), "close");
+        client.login(url, "test-token", false);
+        QTRY_VERIFY(client.connected() && !client.syncing());
+        QCOMPARE(lib.total(), 7);
+        QTest::qWait(240);
+        if (qEnvironmentVariableIsSet("LINKLEDGE_SCREENSHOT"))
+            QVERIFY(win->grabWindow().save(qEnvironmentVariable("LINKLEDGE_SCREENSHOT")));
+        click("libraryAppearance");
+        QTRY_VERIFY(control("appearanceSheet")->property("opened").toBool());
+        click("theme-light");
+        QMetaObject::invokeMethod(control("appearanceSheet"), "close");
+        QTRY_VERIFY(!control("appearanceSheet")->property("visible").toBool());
+        for (const auto &mode : modes) {
+            theme.setMode(mode);
+            capture("library");
+        }
+        auto search = control("searchField");
+        search->setProperty("text", "typography reference");
+        QTRY_COMPARE(lib.count(), 2);
+        search->setProperty("text", "");
+        QTRY_COMPARE(lib.count(), 7);
+        lib.filter("", 1, "Research", 0);
+        QCOMPARE(lib.count(), 1);
+        lib.filter("", 0, "", 0);
+        QSignalSpy models(&client, &Client::modelsFound);
+        client.discover(url, "model-token");
+        QTRY_COMPARE(models.size(), 1);
+        QCOMPARE(models.first().first().toStringList(), QStringList{"test-model"});
+        client.configureModel(url, "test-model", "model-token");
+        click("newLink");
+        QTRY_VERIFY(control("editor")->property("opened").toBool());
+        for (const auto &mode : modes) {
+            theme.setMode(mode);
+            capture("editor");
+        }
+        control("bookmarkUrl")->setProperty("text", "https://native.example/qt");
+        control("bookmarkTitle")->setProperty("text", "Native bookmark");
+        control("tagInput")->setProperty("text", "Existing");
+        click("saveBookmark");
+        QTRY_COMPARE(saves.size(), 1);
+        QCOMPARE(lib.total(), 8);
+        int id = saves.last().first().toInt();
+        QCOMPARE(lib.byId(id)["tags"].toStringList(), QStringList{"Existing"});
+        QTRY_VERIFY(!control("editor")->property("visible").toBool());
+        QTest::keyClick(win, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(control("editor")->property("opened").toBool());
+        control("excerpt")->setProperty("checked", true);
+        click("suggestButton");
+        QTRY_VERIFY(control("editor")->property("draft").value<QJSValue>().isObject() ||
+                    !control("editor")->property("draft").toMap().isEmpty());
+        QTRY_VERIFY(control("useSuggestions")->property("visible").toBool());
+        if (qEnvironmentVariableIsSet("LINKLEDGE_EDITOR_SCREENSHOT")) {
+            QTest::qWait(180);
+            QVERIFY(win->grabWindow().save(qEnvironmentVariable("LINKLEDGE_EDITOR_SCREENSHOT")));
+        }
+        QCOMPARE(lib.byId(id)["description"].toString(), QString());
+        // Applying a suggestion edits the form; only saving commits the result.
+        QMetaObject::invokeMethod(control("useSuggestions"), "clicked");
+        QCOMPARE(lib.byId(id)["description"].toString(), QString());
+        QMetaObject::invokeMethod(control("saveBookmark"), "clicked");
+        QTRY_COMPARE(saves.size(), 2);
+        QCOMPARE(lib.byId(id)["description"].toString(), QString("A reviewed description."));
+        QCOMPARE(lib.byId(id)["collectionId"].toInt(), 2);
+        QCOMPARE(lib.byId(id)["tags"].toStringList(), QStringList({"Existing", "Native Qt"}));
+        client.saveLink(id, "https://native.example/qt", "Edited", "", 1, {"Existing"});
+        QTRY_COMPARE(saves.size(), 3);
+        QCOMPARE(lib.byId(id)["tags"].toStringList(), QStringList{"Existing"});
+        client.createCollection("New collection");
+        QTRY_COMPARE(saves.size(), 4);
+        QCOMPARE(client.collections().last().toMap()["name"].toString(), QString("New collection"));
+        QTRY_VERIFY(!win->property("dialogs").toBool());
+        QVERIFY(win->property("canWrite").toBool());
+        QCOMPARE(win->property("selectedId").toInt(), id);
+        QMetaObject::invokeMethod(win, "trash");
+        QTRY_VERIFY(control("removeSheet")->property("opened").toBool());
+        QCOMPARE(lib.total(), 8);
+        click("confirmDelete");
+        QTRY_COMPARE(saves.size(), 5);
+        QCOMPARE(lib.total(), 7);
+        QCOMPARE(errors.size(), 1);
+        if (qEnvironmentVariableIsSet("LINKLEDGE_TEST_LOCAL_MODEL")) {
+            client.configureModel("http://127.0.0.1:1234/v1",
+                                  qEnvironmentVariable("LINKLEDGE_TEST_LOCAL_MODEL"), {});
+            QSignalSpy proposals(&client, &Client::suggestion);
+            client.suggest(7, "https://notebook.example/notes/7", "Designing a personal reading index",
+                           "Organizing reading notes and finding related ideas.", {"Research"}, true);
+            QTRY_VERIFY_WITH_TIMEOUT(!client.thinking(), 200000);
+            if (proposals.isEmpty() && errors.size() > 1)
+                qWarning() << errors.last();
+            QCOMPARE(proposals.size(), 1);
+            QVERIFY(proposals.first().first().toMap()["usedExcerpt"].toBool());
+        }
+        // A second client changes a bookmark while the first has an old copy.
+        Library otherLibrary;
+        Client other(otherLibrary);
+        other.login(url, "test-token", false);
+        QTRY_VERIFY(other.connected() && !other.syncing());
+        other.saveLink(7, "https://notebook.example/notes/7", "Edited elsewhere", "", 1, {"External"});
+        QTRY_VERIFY(!other.writing());
+        auto beforeErrors = errors.size();
+        client.saveLink(7, "https://notebook.example/notes/7", "Old draft", "", 1, {"Research"});
+        QTRY_COMPARE(errors.size(), beforeErrors + 1);
+        QVERIFY(errors.last().first().toString().contains("changed on the server"));
+        client.refresh();
+        QTRY_VERIFY(!client.syncing());
+        QCOMPARE(lib.byId(7)["name"].toString(), QString("Edited elsewhere"));
+        QMetaObject::invokeMethod(control("errorSheet"), "close");
+        QFile localeFile(temp.filePath("language"));
+        QVERIFY(localeFile.open(QIODevice::WriteOnly));
+        localeFile.write("da");
+        localeFile.close();
+        QTRY_COMPARE(translator.language(), QString("da"));
+        QCOMPARE(control("newLink")->property("text").toString(), QString("Tilføj bogmærke"));
+        win->resize(730, 530);
+        QTest::qWait(160);
+        if (qEnvironmentVariableIsSet("LINKLEDGE_SMALL_SCREENSHOT"))
+            QVERIFY(win->grabWindow().save(qEnvironmentVariable("LINKLEDGE_SMALL_SCREENSHOT")));
+        fixture.terminate();
+        fixture.waitForFinished();
+    }
+};
+int main(int argc, char **argv) {
+    QGuiApplication app(argc, argv);
+    app.setApplicationName("linkledge-test");
+    app.setOrganizationName("linkledge-test");
+    QQuickStyle::setStyle("Material");
+    Integration test;
+    return QTest::qExec(&test, argc, argv);
+}
+#include "integration.moc"

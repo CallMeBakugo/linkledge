@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+build=${TEST_BUILD_DIR:-"$root/build/tests"}
+mkdir -p "$build"
+cd "$build"
+qmake6 "$root/tests/tests.pro"
+make -j"${JOBS:-4}"
+QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=basic QT_QUICK_BACKEND=software QT_FORCE_STDERR_LOGGING=1 ./linkledge-tests

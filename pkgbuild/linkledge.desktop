@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Linkledge
+GenericName=Linkwarden Desktop Client
+Comment=Search and organize your Linkwarden bookmarks with LM Studio
+Comment[da]=Søg og organisér dine Linkwarden-bogmærker med LM Studio
+Exec=linkledge
+Icon=linkledge
+Terminal=false
+Categories=Network;
+Keywords=Linkwarden;Bookmarks;Collections;LM Studio;
+StartupWMClass=linkledge

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+version=0.2.0
+tar --exclude=.git --exclude='./build' --exclude='*.pkg.tar.*' --exclude='*.tar.gz' --exclude='pkgbuild/src' --exclude='pkgbuild/pkg' \
+    --transform="s,^\.,linkledge-$version," -C "$root" -czf "$stage/linkledge-$version.tar.gz" .
+digest=$(sha256sum "$stage/linkledge-$version.tar.gz" | cut -d' ' -f1)
+sed "s/'SKIP'/'$digest'/" "$root/pkgbuild/PKGBUILD" > "$stage/PKGBUILD"
+dest=${PKGDEST:-"$root/build"}
+mkdir -p "$dest"
+cd "$stage"
+PKGDEST="$dest" makepkg -f

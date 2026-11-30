@@ -1,0 +1,25 @@
+pkgname=linkledge
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='Native Linkwarden bookmark manager with LM Studio assistance'
+arch=('x86_64' 'aarch64')
+license=('MIT')
+options=('!debug')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'qtkeychain-qt6')
+optdepends=('brave-origin-bin: open bookmark URLs with Brave Origin' 'qt6-wayland: Wayland desktop integration')
+makedepends=('gcc' 'make')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "$srcdir/$pkgname-$pkgver"
+    bin/build
+}
+
+package() {
+    cd "$srcdir/$pkgname-$pkgver"
+    install -Dm755 build/linkledge "$pkgdir/usr/bin/linkledge"
+    install -Dm644 pkgbuild/linkledge.desktop "$pkgdir/usr/share/applications/linkledge.desktop"
+    install -Dm644 pkgbuild/linkledge.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/linkledge.svg"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/linkledge/LICENSE"
+}

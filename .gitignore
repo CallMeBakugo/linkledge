@@ -1,0 +1,18 @@
+/build/
+/pkgbuild/pkg/
+/pkgbuild/src/
+/pkgbuild/*.pkg.tar.*
+/pkgbuild/*.tar.gz
+
+# Local build, editor and machine-specific files
+*.pkg.tar.*
+*.pro.user*
+.qmake.stash
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/.vscode/
+/.idea/
