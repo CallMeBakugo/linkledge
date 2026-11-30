@@ -28,7 +28,7 @@ ApplicationWindow {
     property bool detailVisible: false
     readonly property bool wide: width >= 1100
     readonly property bool canWrite: client.connected && !client.syncing && !client.writing
-    readonly property bool dialogs: editor.visible || appearance.visible || modelSheet.visible || account.visible || removeSheet.visible || collectionSheet.visible || help.visible || discard.visible || errorPopup.visible
+    readonly property bool dialogs: editor.visible || filing.visible || archiveSearch.visible || reader.visible || appearance.visible || modelSheet.visible || account.visible || removeSheet.visible || collectionSheet.visible || help.visible || discard.visible || errorPopup.visible
     property bool quitAfterDiscard: false
     function pick(index, show) {
         record = library.at(index);
@@ -204,6 +204,22 @@ ApplicationWindow {
                     selected: !win.collectionId && !win.chosenTag
                     trailing: library.total.toLocaleString(Qt.locale(), 'f', 0)
                     onClicked: win.navigate(0, "", text)
+                }
+                NavRow {
+                    objectName: "openFiling"
+                    Layout.fillWidth: true
+                    text: qsTr("Filing inbox")
+                    glyph: "folder"
+                    enabled: win.canWrite
+                    onClicked: filing.open()
+                }
+                NavRow {
+                    objectName: "openArchiveSearch"
+                    Layout.fillWidth: true
+                    text: qsTr("Search archives")
+                    glyph: "search"
+                    enabled: win.canWrite
+                    onClicked: archiveSearch.open()
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -647,7 +663,7 @@ ApplicationWindow {
                                 }
                                 RowLayout {
                                     ActionButton {
-                                        text: qsTr("Open")
+                                        text: qsTr("Open original")
                                         glyph: "open"
                                         visible: !!win.record.url
                                         onClicked: client.openUrl(win.record.url)
@@ -658,6 +674,13 @@ ApplicationWindow {
                                         enabled: win.canWrite
                                         onClicked: win.editLink()
                                     }
+                                }
+                                ActionButton {
+                                    objectName: "readSavedCopy"
+                                    text: qsTr("Read saved copy")
+                                    glyph: "books"
+                                    visible: (win.record.formats || []).length > 0
+                                    onClicked: reader.display(win.record, -1, -1, "")
                                 }
                                 Rectangle {
                                     Layout.fillWidth: true
@@ -748,6 +771,23 @@ ApplicationWindow {
             win.quitAfterDiscard = false;
             discard.open();
         }
+    }
+    FilingRoom {
+        id: filing
+        objectName: "filingRoom"
+        onSetupModel: modelSheet.open()
+    }
+    ArchiveSearch {
+        id: archiveSearch
+        objectName: "archiveSearch"
+        onReadHit: function (hit) {
+            reader.display(library.byId(hit.id), hit.format, hit.passage, hit.excerpt);
+        }
+    }
+    ArchiveReader {
+        id: reader
+        objectName: "archiveReader"
+        onSetupModel: modelSheet.open()
     }
     AppearanceSheet {
         id: appearance

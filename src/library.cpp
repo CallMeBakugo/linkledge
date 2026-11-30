@@ -38,6 +38,20 @@ void Library::insert(const QJsonObject &row) {
         {"createdAt", row["createdAt"].toString()},
         {"type", row["type"].toString("url")},
         {"displayTitle", title.isEmpty() ? (url.isEmpty() ? tr("Untitled link") : url) : title}};
+    QVariantList formats;
+    auto available = [&](const char *key) {
+        const QString path = row[key].toString();
+        return !path.isEmpty() && path != "unavailable" && path != "pending";
+    };
+    if (available("readable"))
+        formats << 3;
+    if (available("monolith"))
+        formats << 4;
+    if (available("pdf"))
+        formats << 2;
+    if (available("image"))
+        formats << (row["image"].toString().endsWith("png", Qt::CaseInsensitive) ? 0 : 1);
+    value["formats"] = formats;
     entries.insert(
         id, {value, QStringList{title, url, desc, collection, tags.join(' ')}.join(' ').toCaseFolded()});
 }

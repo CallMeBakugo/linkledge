@@ -1,5 +1,6 @@
 #pragma once
 #include "library.h"
+#include "archive.h"
 #include <QNetworkAccessManager>
 #include <QSettings>
 #include <QUrlQuery>
@@ -7,6 +8,8 @@
 
 class Client : public QObject {
     Q_OBJECT
+    friend class Archive;
+    Q_PROPERTY(Archive *archive READ archive CONSTANT)
     Q_PROPERTY(QString server READ server NOTIFY stateChanged)
     Q_PROPERTY(bool connected READ connected NOTIFY stateChanged)
     Q_PROPERTY(bool connecting READ connecting NOTIFY stateChanged)
@@ -18,6 +21,7 @@ class Client : public QObject {
     Q_PROPERTY(QString model READ model NOTIFY modelChanged)
   public:
     explicit Client(Library &library, QObject *parent = nullptr);
+    Archive *archive() { return &archiveService; }
     QString server() const { return base; }
     bool connected() const { return !token.isEmpty(); }
     bool connecting() const { return authBusy; }
@@ -57,6 +61,7 @@ class Client : public QObject {
     using Callback = std::function<void(QJsonObject, QString)>;
     Library &library;
     QSettings settings;
+    Archive archiveService;
     QNetworkAccessManager network;
     QString base, token, aiBase, aiModel, aiKey;
     QVariantList folders;

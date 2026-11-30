@@ -21,7 +21,7 @@ QStringList cleanTags(const QStringList &input) {
 }
 } // namespace
 
-Client::Client(Library &lib, QObject *parent) : QObject(parent), library(lib) {
+Client::Client(Library &lib, QObject *parent) : QObject(parent), library(lib), archiveService(*this) {
     base = settings.value("server").toString();
     aiBase = settings.value("modelBase", "http://127.0.0.1:1234/v1").toString();
     aiModel = settings.value("model").toString();
@@ -169,6 +169,7 @@ void Client::logout() {
     if (writeBusy || authBusy)
         return;
     ++session;
+    archiveService.reset();
     cancelAI();
     token.clear();
     syncBusy = false;
@@ -187,6 +188,7 @@ void Client::logout() {
 void Client::refresh() {
     if (!connected() || syncBusy || writeBusy)
         return;
+    archiveService.reset();
     syncBusy = true;
     emit stateChanged();
     api("collections", "GET", {}, [this](auto obj, auto err) {
@@ -410,6 +412,7 @@ void Client::configureModel(QString url, QString name, QString key) {
         return;
     }
     cancelAI();
+    archiveService.cancel();
     aiBase = target;
     aiModel = name.trimmed();
     aiKey = key.trimmed();

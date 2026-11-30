@@ -114,7 +114,7 @@ class Integration : public QObject {
         QSignalSpy models(&client, &Client::modelsFound);
         client.discover(url, "model-token");
         QTRY_COMPARE(models.size(), 1);
-        QCOMPARE(models.first().first().toStringList(), QStringList{"test-model"});
+        QCOMPARE(models.first().first().toStringList(), QStringList({"test-model", "local-embedding"}));
         client.configureModel(url, "test-model", "model-token");
         click("newLink");
         QTRY_VERIFY(control("editor")->property("opened").toBool());
@@ -167,6 +167,81 @@ class Integration : public QObject {
         QTRY_COMPARE(saves.size(), 5);
         QCOMPARE(lib.total(), 7);
         QCOMPARE(errors.size(), 1);
+        // Exercise review, search, citation navigation and both binary formats in the actual panels.
+        auto archive = client.archive();
+        auto panelOpen = [&](const char *name) { return control(name)->property("opened").toBool(); };
+        auto closePanel = [&](const char *name) {
+            QMetaObject::invokeMethod(control(name), "close");
+            QTRY_VERIFY(!control(name)->property("visible").toBool());
+        };
+        QTRY_VERIFY(!win->property("dialogs").toBool());
+        click("openFiling");
+        QTRY_VERIFY(panelOpen("filingRoom"));
+        click("selectFiling");
+        click("suggestFiling");
+        QTRY_VERIFY(control("acceptFiling")->property("enabled").toBool());
+        QCOMPARE(lib.byId(2)["collectionName"].toString(), QString("Unorganized"));
+        control("filingTag")->setProperty("text", "Reviewed");
+        capture("filing-review");
+        click("acceptFiling");
+        QTRY_COMPARE(lib.byId(2)["collectionName"].toString(), QString("Field notes"));
+        QVERIFY(lib.byId(2)["tags"].toStringList().contains("Reviewed"));
+        QCOMPARE(lib.byId(2)["description"].toString(), QString("Notes on mapping the night sky."));
+        click("skipFiling");
+        QTRY_COMPARE(control("filingRoom")->property("stage").toString(), QString("done"));
+        QCOMPARE(lib.byId(1)["collectionName"].toString(), QString("Unorganized"));
+        closePanel("filingRoom");
+
+        click("openArchiveSearch");
+        QTRY_VERIFY(panelOpen("archiveSearch"));
+        control("archiveQuery")->setProperty("text", "television");
+        click("runArchiveSearch");
+        QTRY_VERIFY(!archive->busy());
+        QCOMPARE(archive->results().size(), 1);
+        QCOMPARE(archive->results().first().toMap()["passage"].toInt(), 1);
+        control("archiveQuery")->setProperty("text", "quiet living room");
+        control("archiveSearchMode")->setProperty("currentIndex", 1);
+        click("findEmbeddingModels");
+        QTRY_COMPARE(control("embeddingModelName")->property("text").toString(),
+                     QString("local-embedding"));
+        click("runArchiveSearch");
+        QTRY_VERIFY(!archive->busy());
+        QCOMPARE(archive->results().size(), 3);
+        QCOMPARE(archive->results().first().toMap()["id"].toInt(), 7);
+        capture("archive-search");
+        click("archiveHit-7");
+        QTRY_VERIFY(panelOpen("archiveReader") && !archive->busy());
+        QCOMPARE(archive->passages().size(), 2);
+        QCOMPARE(control("archiveReader")->property("highlighted").toInt(), 1);
+        click("summarizeArchive");
+        QTRY_VERIFY(!archive->busy());
+        QCOMPARE(archive->points().size(), 1);
+        QCOMPARE(archive->points().first().toMap()["quote"].toString(), archive->passages()[1]);
+        capture("archive-summary");
+        click("citation-1");
+        QVERIFY(!control("archiveReader")->property("showSummary").toBool());
+        QCOMPARE(control("archiveReader")->property("highlighted").toInt(), 1);
+        auto selector = control("archiveFormat");
+        selector->setProperty("currentIndex", 1);
+        QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 1));
+        QTRY_VERIFY(!archive->busy());
+        QTRY_COMPARE(control("savedPdf")->property("pageCount").toInt(), 1);
+        QTRY_COMPARE(control("savedPdfPage")->property("status").toInt(), 1);
+        QString tempPdf = archive->fileUrl().toLocalFile();
+        selector->setProperty("currentIndex", 2);
+        QMetaObject::invokeMethod(selector, "activated", Q_ARG(int, 2));
+        QTRY_VERIFY(!archive->busy());
+        QTRY_COMPARE(control("savedImage")->property("status").toInt(), 1);
+        QVERIFY(!QFileInfo::exists(tempPdf));
+        closePanel("archiveReader");
+        closePanel("archiveSearch");
+        archive->read(6, 4);
+        QTRY_VERIFY(!archive->busy());
+        QCOMPARE(archive->passages(), QStringList{"Variable fonts have adjustable axes."});
+        archive->closeReader();
+        archive->search("television", false, {});
+        archive->cancel();
+        QVERIFY(!archive->busy());
         if (qEnvironmentVariableIsSet("LINKLEDGE_TEST_LOCAL_MODEL")) {
             client.configureModel("http://127.0.0.1:1234/v1",
                                   qEnvironmentVariable("LINKLEDGE_TEST_LOCAL_MODEL"), {});
@@ -178,6 +253,19 @@ class Integration : public QObject {
                 qWarning() << errors.last();
             QCOMPARE(proposals.size(), 1);
             QVERIFY(proposals.first().first().toMap()["usedExcerpt"].toBool());
+            archive->read(7, 3);
+            QTRY_VERIFY(!archive->busy());
+            archive->summarize();
+            QTRY_VERIFY_WITH_TIMEOUT(!archive->busy(), 200000);
+            QVERIFY2(!archive->points().isEmpty(), qPrintable(archive->status()));
+            archive->closeReader();
+            if (qEnvironmentVariableIsSet("LINKLEDGE_TEST_EMBEDDING")) {
+                archive->search("Keeping a smart TV offline for privacy", true,
+                                qEnvironmentVariable("LINKLEDGE_TEST_EMBEDDING"));
+                QTRY_VERIFY_WITH_TIMEOUT(!archive->busy(), 200000);
+                QVERIFY2(!archive->results().isEmpty(), qPrintable(archive->status()));
+                QCOMPARE(archive->results().first().toMap()["id"].toInt(), 7);
+            }
         }
         // A second client changes a bookmark while the first has an old copy.
         Library otherLibrary;

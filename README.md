@@ -21,9 +21,27 @@ The client uses Linkwarden’s v1 collections, search, and links endpoints. It d
 
 Each suggestion sends the chosen bookmark’s URL, title, description, and tags, available collection names, and up to 150 existing tag names to the configured model server. The app requests an archived excerpt only when selected. When no archive text exists, it uses the supplied bookmark details. Model discovery uses `GET /v1/models`, and suggestions use `POST /v1/chat/completions`. For a server on another machine, set its address explicitly. The Linkwarden token is used exclusively with the configured Linkwarden instance.
 
+## Filing inbox
+
+Open **Filing inbox** in the sidebar. Select bookmarks from **Unorganized collection**, **Untagged bookmarks**, or **Current library results**. The last option respects the collection, tag, and search you used in the library. Choose **Suggest filing** to start reviewing the selected links in order.
+
+Compare the current collection and tags with the proposal. Adjust the destination or tags and choose **Accept and continue** to save that bookmark. **Skip** leaves it alone. Closing the inbox retains changes already accepted. The inbox preserves the title and description. Archived excerpts are optional.
+
+## Search archives
+
+**Search archives → Keywords** searches the complete text of readable articles and saved webpages. Results include a matching passage. Select one to open the saved copy at that location. The first search retrieves articles from Linkwarden and displays results as they arrive. Later searches reuse the session’s in-memory index. Refreshing the library or disconnecting clears the index.
+
+For **Local semantic** search, use **Find models** to select an embedding model from LM Studio or enter its identifier. This mode sends the query and saved passages to the configured loopback model server, compares their embedding vectors, and ranks up to 30 bookmarks by their closest passages. It works without a Linkwarden Meilisearch installation. Image-only and PDF-only bookmarks are available in the reader. Archive search currently indexes the readable and webpage formats.
+
+## Read a saved copy
+
+Select a bookmark and choose **Read saved copy** beside the original-link controls. The format picker lists the copies Linkwarden reports as available. Readable articles and saved HTML are displayed as themed, numbered text passages. Saved PDFs have page controls and screenshots open inside the app. Closing the reader releases its temporary PDF or image file.
+
+Choose **Summarize** on a text copy to send the archived passages to the configured chat model. Longer articles are processed in sections. Each displayed point includes a quotation checked against its numbered passage. Select the point to jump to that passage and inspect the source.
+
 ## Run or install
 
-On Arch Linux, the build requires `qt6-base`, `qt6-declarative`, `qt6-svg`, `qtkeychain-qt6`, `gcc`, and `make`. Install `qt6-wayland` for Wayland. Opening bookmark URLs launches `/usr/bin/brave-origin`. Linkledge follows the active Omarchy accent and corner radius, and ships English and Danish interface text.
+On Arch Linux, the build requires `qt6-base`, `qt6-declarative`, `qt6-svg`, `qtkeychain-qt6`, the Qt Quick PDF module (provided by `qt6-webengine` on Arch), `gcc`, and `make`. Install `qt6-wayland` for Wayland. Opening bookmark URLs launches `/usr/bin/brave-origin`. Linkledge follows the active Omarchy accent and corner radius, and ships English and Danish interface text.
 
 ```sh
 bin/build
@@ -50,6 +68,6 @@ bin/build
 
 ## Verification
 
-`bin/test` uses Qt Test, Python 3, and a disposable loopback HTTP fixture. It exercises the real Qt interface, cursor pagination, search, bookmark creation, editing, tag removal, collection moves, conflict detection, model discovery, suggestion review, and delete confirmation. For an additional live inference test, set `LINKLEDGE_TEST_LOCAL_MODEL` to a model identifier available from LM Studio at the default loopback address. The live test uses synthetic bookmark data.
+`bin/test` uses Qt Test, Python 3, and a disposable loopback HTTP fixture. It exercises the real Qt interface, cursor pagination, search, bookmark creation, editing, tag removal, collection moves, conflict detection, model discovery, suggestion review, and delete confirmation. For an additional live inference test, set `LINKLEDGE_TEST_LOCAL_MODEL` to a model identifier available from LM Studio at the default loopback address. The tests also exercise batch filing, keyword and semantic retrieval, citation navigation, and the native PDF and image views. Set `LINKLEDGE_TEST_EMBEDDING` alongside the live chat model to test local embedding retrieval. The live test uses synthetic bookmark data.
 
 [Linkwarden API reference](https://docs.linkwarden.app/api/search-links) · [LM Studio compatibility endpoints](https://lmstudio.ai/docs/developer/openai-compat)

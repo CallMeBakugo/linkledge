@@ -1,6 +1,11 @@
 <RCC><qresource prefix="/">
 <file>ActionButton.qml</file>
 <file>AppearanceSheet.qml</file>
+<file>WorkspacePanel.qml</file>
+<file>ArchiveReader.qml</file>
+<file>ArchiveSearch.qml</file>
+<file>FilingRoom.qml</file>
+
 <file>icons/appearance.svg</file>
 <file>palettes.json</file>
 <file>Caption.qml</file>

@@ -2,4 +2,4 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 "$root/bin/package"
-sudo pacman -U "$root"/build/linkledge-0.2.0-1-"$(uname -m)".pkg.tar.zst
+sudo pacman -U "$root"/build/linkledge-0.3.0-1-"$(uname -m)".pkg.tar.zst
