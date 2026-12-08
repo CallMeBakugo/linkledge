@@ -3,7 +3,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-version=0.3.0
+version=$(sed -n 's/^pkgver=//p' "$root/pkgbuild/PKGBUILD")
 tar --exclude=.git --exclude='./build' --exclude='*.pkg.tar.*' --exclude='*.tar.gz' --exclude='pkgbuild/src' --exclude='pkgbuild/pkg' \
     --transform="s,^\.,linkledge-$version," -C "$root" -czf "$stage/linkledge-$version.tar.gz" .
 digest=$(sha256sum "$stage/linkledge-$version.tar.gz" | cut -d' ' -f1)
