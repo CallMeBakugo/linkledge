@@ -1,5 +1,5 @@
 pkgname=linkledge
-pkgver=0.3.0
+pkgver=0.3.1
 pkgrel=1
 pkgdesc='Native Linkwarden bookmark manager with LM Studio assistance'
 arch=('x86_64' 'aarch64')

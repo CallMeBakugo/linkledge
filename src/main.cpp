@@ -12,7 +12,7 @@ int main(int argc, char **argv) {
     app.setOrganizationName("Linkledge");
     app.setApplicationName("linkledge");
     app.setApplicationDisplayName("Linkledge");
-    app.setApplicationVersion("0.3.0");
+    app.setApplicationVersion("0.3.1");
     app.setDesktopFileName("linkledge");
     app.setWindowIcon(QIcon(":/mark.svg"));
     QQuickStyle::setStyle("Material");

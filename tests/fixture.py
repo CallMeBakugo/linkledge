@@ -125,5 +125,14 @@ class Handler(BaseHTTPRequestHandler):
     do_GET=do_POST=do_PUT=do_DELETE=route
 
 server=HTTPServer(("127.0.0.1",0),Handler)
+import pathlib, ssl, subprocess, sys
+root = pathlib.Path(sys.argv[1])
+key, cert = root / "tls.key", root / "tls.crt"
+subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-noenc", "-days", "1",
+                "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+                "-keyout", key, "-out", cert], check=True, stderr=subprocess.DEVNULL)
+tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+tls.load_cert_chain(cert, key)
+server.socket = tls.wrap_socket(server.socket, server_side=True)
 print(server.server_port,flush=True)
 server.serve_forever()

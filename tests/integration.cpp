@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <QSslConfiguration>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -26,14 +27,20 @@ class Integration : public QObject {
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, temp.path());
         QProcess fixture;
         fixture.setProcessChannelMode(QProcess::ForwardedErrorChannel);
-        fixture.start("python3", {FIXTURE_PATH});
+        fixture.start("python3", {FIXTURE_PATH, temp.path()});
         QVERIFY(fixture.waitForReadyRead());
         auto port = fixture.readLine().trimmed().toInt();
         QVERIFY(port);
-        QString url = "http://127.0.0.1:" + QString::number(port);
+        auto ssl = QSslConfiguration::defaultConfiguration();
+        ssl.addCaCertificates(QSslCertificate::fromPath(temp.filePath("tls.crt")));
+        QSslConfiguration::setDefaultConfiguration(ssl);
+        QString url = "https://127.0.0.1:" + QString::number(port);
         Theme theme(temp.path());
         Library lib;
         Client client(lib);
+        QSignalSpy rejected(&client, &Client::problem);
+        client.login("http://127.0.0.1:" + QString::number(port), "fixture-token", false);
+        QCOMPARE(rejected.count(), 1);
         Translator translator(temp.filePath("language"));
         qApp->installTranslator(&translator);
         QQmlApplicationEngine engine;

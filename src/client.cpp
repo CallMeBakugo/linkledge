@@ -1,5 +1,6 @@
 #include "client.h"
 #include <QJsonDocument>
+#include <QHostAddress>
 #include <QNetworkReply>
 #include <QProcess>
 #include <QRegularExpression>
@@ -22,13 +23,14 @@ QStringList cleanTags(const QStringList &input) {
 } // namespace
 
 Client::Client(Library &lib, QObject *parent) : QObject(parent), library(lib), archiveService(*this) {
-    base = settings.value("server").toString();
-    aiBase = settings.value("modelBase", "http://127.0.0.1:1234/v1").toString();
+    base = endpointBase(settings.value("server").toString(), false);
+    aiBase = endpointBase(settings.value("modelBase", "http://127.0.0.1:1234/v1").toString(), true);
     aiModel = settings.value("model").toString();
 }
 QString Client::endpointBase(QString input, bool model) {
     QUrl url(input.trimmed(), QUrl::StrictMode);
-    if (!webUrl(url) || url.hasQuery() || url.hasFragment())
+    const bool localModel = model && (QHostAddress(url.host()).isLoopback() || url.host() == "localhost");
+    if (!webUrl(url) || (url.scheme() != "https" && !localModel) || url.hasQuery() || url.hasFragment())
         return {};
     auto text = url.toString(QUrl::StripTrailingSlash);
     if (!model && text.endsWith("/api/v1"))
@@ -123,7 +125,7 @@ void Client::authenticate(QString url, QString password, bool remember, bool res
     QString target = endpointBase(url, false);
     password = password.trimmed();
     if (target.isEmpty() || password.isEmpty()) {
-        emit problem(tr("Enter a full server address and access token."));
+        emit problem(tr("Enter the HTTPS server address and access token."));
         return;
     }
     authBusy = true;
@@ -210,8 +212,8 @@ void Client::readPages(int cursor, QSet<int> cursors, std::shared_ptr<QJsonArray
     if (cursor)
         path += "&cursor=" + QString::number(cursor);
     api(path, "GET", {}, [=](auto obj, QString error) {
-        const auto data = obj["data"];
-        auto page = data.toObject()["links"];
+        const auto data = obj.value("data");
+        auto page = data.toObject().value("links");
         if (data.isArray())
             page = data;
         const auto next = data.toObject()["nextCursor"].toInt();
