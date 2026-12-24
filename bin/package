@@ -11,4 +11,4 @@ sed "s/'SKIP'/'$digest'/" "$root/pkgbuild/PKGBUILD" > "$stage/PKGBUILD"
 dest=${PKGDEST:-"$root/build"}
 mkdir -p "$dest"
 cd "$stage"
-PKGDEST="$dest" makepkg -f
+PKGDEST="$dest" makepkg -f "$@"
