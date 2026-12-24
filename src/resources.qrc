@@ -12,6 +12,7 @@
 <file>ConnectionForm.qml</file>
 <file>CopyText.qml</file>
 <file>EditSheet.qml</file>
+<file>FieldHistory.js</file>
 <file>Glyph.qml</file>
 <file>Main.qml</file>
 <file>ModelSheet.qml</file>

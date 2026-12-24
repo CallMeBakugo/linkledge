@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "FieldHistory.js" as Fields
 
 WorkspacePanel {
     id: panel
@@ -23,8 +24,8 @@ WorkspacePanel {
     onClosed: archive.cancel()
     Connections {
         target: client
-        function onSignedIn() {
-            query.clear();
+        function onSignedOut() {
+            Fields.forget(query);
             mode.currentIndex = 0;
         }
     }

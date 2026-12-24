@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
+import "FieldHistory.js" as Fields
 
 ApplicationWindow {
     id: win
@@ -135,6 +136,10 @@ ApplicationWindow {
     }
     Connections {
         target: client
+        function onSignedOut() {
+            Fields.forget(search);
+            Fields.forget(newFolder);
+        }
         function onSignedIn() {
             account.close();
             win.navigate(0, "", qsTr("All bookmarks"));
