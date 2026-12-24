@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "FieldHistory.js" as Fields
 
 WorkspacePanel {
     id: room
@@ -79,6 +80,10 @@ WorkspacePanel {
     }
     Connections {
         target: client
+        function onSignedOut() {
+            Fields.forget(tagField);
+            room.tags = [];
+        }
         function onSuggestion(draft) {
             if (!room.visible || room.stage !== "review")
                 return;

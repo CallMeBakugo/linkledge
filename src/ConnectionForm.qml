@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import "FieldHistory.js" as Fields
 
 ColumnLayout {
     id: form
@@ -13,7 +14,7 @@ ColumnLayout {
         text: client.server
         selectByMouse: true
         onTextChanged: if (access)
-            access.clear()
+            Fields.forget(access)
         onAccepted: access.forceActiveFocus()
     }
     TextField {
@@ -49,7 +50,7 @@ ColumnLayout {
     Connections {
         target: client
         function onSignedIn() {
-            access.clear();
+            Fields.forget(access);
         }
     }
 }

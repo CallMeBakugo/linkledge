@@ -94,6 +94,13 @@ class Integration : public QObject {
         QSignalSpy errors(&client, &Client::problem), saves(&client, &Client::saved);
         auto host = control("serverField");
         auto access = control("tokenField");
+        // A visually empty field can still restore the previous user's text.
+        QStringList retained;
+        auto checkForgotten = [&](QObject *field, const QString &step) {
+            if (!field->property("text").toString().isEmpty() || field->property("canUndo").toBool() ||
+                field->property("canRedo").toBool())
+                retained << field->objectName() + " " + step;
+        };
         QCOMPARE(host->property("text").toString(), url);
         access->setProperty("text", "bad");
         click("connectButton");
@@ -102,13 +109,16 @@ class Integration : public QObject {
         QMetaObject::invokeMethod(control("errorSheet"), "close");
         QCOMPARE(access->property("text").toString(), QString("bad"));
         host->setProperty("text", "https://other.example");
+        checkForgotten(access, "host change");
         QVERIFY(access->property("text").toString().isEmpty());
         QVERIFY(!control("connectButton")->property("enabled").toBool());
         access->setProperty("text", "fresh");
         QVERIFY(control("connectButton")->property("enabled").toBool());
         host->setProperty("text", url);
+        access->setProperty("text", "test-token");
         client.login(url, "test-token", false);
         QTRY_VERIFY(client.connected() && !client.syncing());
+        checkForgotten(access, "login");
         QCOMPARE(lib.total(), 7);
         const QString plain = "https://example.org/page";
         QCOMPARE(client.browserArguments(plain), QStringList{plain});
@@ -152,10 +162,12 @@ class Integration : public QObject {
         QCOMPARE(key->property("text").toString(), QString("model-token"));
         QVERIFY(client.modelKeyFor(url + "/other/v1").isEmpty());
         endpoint->setProperty("text", "https://other.example/v1");
+        checkForgotten(key, "model change");
         QVERIFY(key->property("text").toString().isEmpty());
         key->setProperty("text", "unsaved-token");
         QMetaObject::invokeMethod(sheet, "close");
         QTRY_VERIFY(!sheet->property("visible").toBool());
+        checkForgotten(key, "cancel");
         QVERIFY(key->property("text").toString().isEmpty());
         QMetaObject::invokeMethod(sheet, "open");
         QTRY_VERIFY(sheet->property("opened").toBool());
@@ -346,13 +358,24 @@ class Integration : public QObject {
         QMetaObject::invokeMethod(sheet, "open");
         QTRY_VERIFY(sheet->property("opened").toBool());
         QCOMPARE(key->property("text").toString(), QString("model-token"));
+        const QStringList fields{"searchField", "archiveQuery", "newCollectionName", "bookmarkUrl",
+                                 "bookmarkTitle", "description", "tagInput", "filingTag"};
+        for (const auto &field : fields)
+            control(qPrintable(field))->setProperty("text", "private draft");
+        // Exercise an already-empty field whose last edit can still be undone.
+        QVERIFY(QMetaObject::invokeMethod(search, "clear"));
+        QVERIFY(search->property("text").toString().isEmpty());
         client.logout();
+        checkForgotten(key, "disconnect");
         QVERIFY(key->property("text").toString().isEmpty());
         client.login(url, "second-token", false);
         QTRY_VERIFY(client.connected() && !client.syncing());
         QVERIFY(client.modelKeyFor(url + "/v1").isEmpty());
+        for (const auto &field : fields)
+            checkForgotten(control(qPrintable(field)), "second login");
         fixture.terminate();
         fixture.waitForFinished();
+        QVERIFY2(retained.isEmpty(), qPrintable(retained.join(", ")));
     }
 };
 int main(int argc, char **argv) {

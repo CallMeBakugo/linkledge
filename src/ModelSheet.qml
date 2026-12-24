@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "FieldHistory.js" as Fields
 
 Sheet {
     id: sheet
@@ -13,7 +14,7 @@ Sheet {
         choices = [];
     }
     onClosed: {
-        key.clear();
+        Fields.forget(key);
         client.cancelAI();
     }
     CopyText {
@@ -26,7 +27,7 @@ Sheet {
         placeholderText: qsTr("Model server URL")
         Layout.fillWidth: true
         selectByMouse: true
-        onTextChanged: key.clear()
+        onTextChanged: Fields.forget(key)
         onTextEdited: {
             sheet.choices = [];
             client.cancelAI();
@@ -79,7 +80,7 @@ Sheet {
     Connections {
         target: client
         function onSignedOut() {
-            key.clear();
+            Fields.forget(key);
         }
         function onModelsFound(names) {
             sheet.choices = names;

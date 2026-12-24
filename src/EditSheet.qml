@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "FieldHistory.js" as Fields
 
 Sheet {
     id: editor
@@ -61,6 +62,18 @@ Sheet {
     onClosed: {
         client.cancelAI();
         draft = null;
+    }
+    Connections {
+        target: client
+        function onSignedOut() {
+            Fields.forget(url);
+            Fields.forget(titleInput);
+            Fields.forget(description);
+            Fields.forget(tagInput);
+            editor.record = {};
+            editor.tagList = [];
+            editor.folderChoices = [];
+        }
     }
     Shortcut {
         sequence: "Escape"
