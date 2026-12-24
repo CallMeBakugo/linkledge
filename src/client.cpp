@@ -174,6 +174,8 @@ void Client::logout() {
     archiveService.reset();
     cancelAI();
     token.clear();
+    aiKey.clear();
+    emit signedOut();
     syncBusy = false;
     settings.setValue("remember", false);
     auto job = new QKeychain::DeletePasswordJob("linkledge", this);
@@ -407,6 +409,9 @@ void Client::discover(QString url, QString key) {
         emit modelsFound(names);
     });
 }
+QString Client::modelKeyFor(const QString &endpoint) const {
+    return connected() && endpoint == aiBase ? aiKey : QString();
+}
 void Client::configureModel(QString url, QString name, QString key) {
     auto target = endpointBase(url, true);
     if (target.isEmpty() || name.trimmed().isEmpty()) {
@@ -519,11 +524,18 @@ void Client::suggest(int id, QString url, QString name, QString description, QSt
                           generate(obj["response"].toObject()["textContent"].toString());
                       });
 }
+QStringList Client::browserArguments(const QString &url) const {
+    const QUrl parsed(url, QUrl::StrictMode);
+    if (parsed.hasQuery() || parsed.hasFragment())
+        return {};
+    return {url};
+}
 void Client::openUrl(QString url) {
     if (!webUrl(QUrl(url, QUrl::StrictMode))) {
         emit problem(tr("This bookmark has no web address."));
         return;
     }
-    if (!QProcess::startDetached("/usr/bin/brave-origin", {url}))
+    const auto args = browserArguments(url);
+    if (!args.isEmpty() && !QProcess::startDetached("/usr/bin/brave-origin", args))
         emit problem(tr("Brave Origin could not be opened."));
 }

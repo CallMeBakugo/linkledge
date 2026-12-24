@@ -40,10 +40,12 @@ class Client : public QObject {
     Q_INVOKABLE void deleteLink(int id);
     Q_INVOKABLE void createCollection(QString name);
     Q_INVOKABLE void discover(QString url, QString key);
+    Q_INVOKABLE QString modelKeyFor(const QString &endpoint) const;
     Q_INVOKABLE void configureModel(QString url, QString name, QString key);
     Q_INVOKABLE void suggest(int id, QString url, QString name, QString description, QStringList tags,
                              bool pageText);
     Q_INVOKABLE void cancelAI();
+    Q_INVOKABLE QStringList browserArguments(const QString &url) const;
     Q_INVOKABLE void openUrl(QString url);
   signals:
     void stateChanged();
@@ -55,6 +57,7 @@ class Client : public QObject {
     void notice(QString message);
     void problem(QString message);
     void signedIn();
+    void signedOut();
     void modelConfigured();
 
   private:

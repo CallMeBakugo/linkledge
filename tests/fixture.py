@@ -61,7 +61,7 @@ class Handler(BaseHTTPRequestHandler):
         url=urlsplit(self.path)
         path=url.path
         if path.startswith("/api/"):
-            if self.headers.get("Authorization")!="Bearer test-token":
+            if self.headers.get("Authorization") not in ("Bearer test-token", "Bearer second-token"):
                 return self.send_json({"response":"Invalid token"},401)
         elif self.headers.get("Authorization")!="Bearer model-token":
             return self.send_json({"error":{"message":"Wrong model credentials"}},401)

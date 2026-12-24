@@ -8,10 +8,14 @@ Sheet {
     property var choices: []
     onAboutToShow: {
         base.text = client.modelBase;
+        key.text = client.modelKeyFor(base.text);
         name.text = client.model;
         choices = [];
     }
-    onClosed: client.cancelAI()
+    onClosed: {
+        key.clear();
+        client.cancelAI();
+    }
     CopyText {
         text: qsTr("Start the local server in LM Studio’s Developer tab and select a chat model.")
         Layout.fillWidth: true
@@ -22,14 +26,15 @@ Sheet {
         placeholderText: qsTr("Model server URL")
         Layout.fillWidth: true
         selectByMouse: true
+        onTextChanged: key.clear()
         onTextEdited: {
-            key.clear();
             sheet.choices = [];
             client.cancelAI();
         }
     }
     TextField {
         id: key
+        objectName: "modelTokenField"
         placeholderText: qsTr("Model API token (optional, this session)")
         Layout.fillWidth: true
         echoMode: TextInput.Password
@@ -73,6 +78,9 @@ Sheet {
     }
     Connections {
         target: client
+        function onSignedOut() {
+            key.clear();
+        }
         function onModelsFound(names) {
             sheet.choices = names;
             if (names.length && names.indexOf(name.text) < 0)

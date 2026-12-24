@@ -35,6 +35,7 @@ class Integration : public QObject {
         ssl.addCaCertificates(QSslCertificate::fromPath(temp.filePath("tls.crt")));
         QSslConfiguration::setDefaultConfiguration(ssl);
         QString url = "https://127.0.0.1:" + QString::number(port);
+        QSettings().setValue("server", url);
         Theme theme(temp.path());
         Library lib;
         Client client(lib);
@@ -91,13 +92,36 @@ class Integration : public QObject {
         QMetaObject::invokeMethod(control("appearanceSheet"), "close");
         QTRY_VERIFY(!control("appearanceSheet")->property("visible").toBool());
         QSignalSpy errors(&client, &Client::problem), saves(&client, &Client::saved);
-        client.login(url, "bad", false);
+        auto host = control("serverField");
+        auto access = control("tokenField");
+        QCOMPARE(host->property("text").toString(), url);
+        access->setProperty("text", "bad");
+        click("connectButton");
         QTRY_COMPARE(errors.size(), 1);
         QVERIFY(!client.connected());
         QMetaObject::invokeMethod(control("errorSheet"), "close");
+        QCOMPARE(access->property("text").toString(), QString("bad"));
+        host->setProperty("text", "https://other.example");
+        QVERIFY(access->property("text").toString().isEmpty());
+        QVERIFY(!control("connectButton")->property("enabled").toBool());
+        access->setProperty("text", "fresh");
+        QVERIFY(control("connectButton")->property("enabled").toBool());
+        host->setProperty("text", url);
         client.login(url, "test-token", false);
         QTRY_VERIFY(client.connected() && !client.syncing());
         QCOMPARE(lib.total(), 7);
+        const QString plain = "https://example.org/page";
+        QCOMPARE(client.browserArguments(plain), QStringList{plain});
+        for (auto suffix : {"?signature=test", "#private", "?a=1#b", "?", "#"})
+            QVERIFY(client.browserArguments(plain + suffix).isEmpty());
+        const auto original = win->property("record");
+        const QString sensitive = plain + "?signature=test#private";
+        win->setProperty("record", QVariantMap{{"id", 1}, {"url", sensitive}});
+        auto action = control("originalAction");
+        QVERIFY(action->property("manual").toBool());
+        QMetaObject::invokeMethod(action, "clicked");
+        QCOMPARE(control("originalAddress")->property("selectedText").toString(), sensitive);
+        win->setProperty("record", original);
         QTest::qWait(240);
         if (qEnvironmentVariableIsSet("LINKLEDGE_SCREENSHOT"))
             QVERIFY(win->grabWindow().save(qEnvironmentVariable("LINKLEDGE_SCREENSHOT")));
@@ -119,10 +143,29 @@ class Integration : public QObject {
         QCOMPARE(lib.count(), 1);
         lib.filter("", 0, "", 0);
         QSignalSpy models(&client, &Client::modelsFound);
-        client.discover(url, "model-token");
+        client.configureModel(url, "test-model", "model-token");
+        auto sheet = control("modelSheet");
+        auto endpoint = control("modelBaseField");
+        auto key = control("modelTokenField");
+        QMetaObject::invokeMethod(sheet, "open");
+        QTRY_VERIFY(sheet->property("opened").toBool());
+        QCOMPARE(key->property("text").toString(), QString("model-token"));
+        QVERIFY(client.modelKeyFor(url + "/other/v1").isEmpty());
+        endpoint->setProperty("text", "https://other.example/v1");
+        QVERIFY(key->property("text").toString().isEmpty());
+        key->setProperty("text", "unsaved-token");
+        QMetaObject::invokeMethod(sheet, "close");
+        QTRY_VERIFY(!sheet->property("visible").toBool());
+        QVERIFY(key->property("text").toString().isEmpty());
+        QMetaObject::invokeMethod(sheet, "open");
+        QTRY_VERIFY(sheet->property("opened").toBool());
+        QCOMPARE(endpoint->property("text").toString(), url + "/v1");
+        QCOMPARE(key->property("text").toString(), QString("model-token"));
+        click("discoverButton");
         QTRY_COMPARE(models.size(), 1);
         QCOMPARE(models.first().first().toStringList(), QStringList({"test-model", "local-embedding"}));
-        client.configureModel(url, "test-model", "model-token");
+        QMetaObject::invokeMethod(sheet, "close");
+        QTRY_VERIFY(!sheet->property("visible").toBool());
         click("newLink");
         QTRY_VERIFY(control("editor")->property("opened").toBool());
         for (const auto &mode : modes) {
@@ -299,11 +342,22 @@ class Integration : public QObject {
         QTest::qWait(160);
         if (qEnvironmentVariableIsSet("LINKLEDGE_SMALL_SCREENSHOT"))
             QVERIFY(win->grabWindow().save(qEnvironmentVariable("LINKLEDGE_SMALL_SCREENSHOT")));
+        client.configureModel(url, "test-model", "model-token");
+        QMetaObject::invokeMethod(sheet, "open");
+        QTRY_VERIFY(sheet->property("opened").toBool());
+        QCOMPARE(key->property("text").toString(), QString("model-token"));
+        client.logout();
+        QVERIFY(key->property("text").toString().isEmpty());
+        client.login(url, "second-token", false);
+        QTRY_VERIFY(client.connected() && !client.syncing());
+        QVERIFY(client.modelKeyFor(url + "/v1").isEmpty());
         fixture.terminate();
         fixture.waitForFinished();
     }
 };
 int main(int argc, char **argv) {
+    // Keep the logout test away from the desktop keyring.
+    qputenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/dev/null");
     QGuiApplication app(argc, argv);
     app.setApplicationName("linkledge-test");
     app.setOrganizationName("linkledge-test");

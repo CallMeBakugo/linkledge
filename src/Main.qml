@@ -653,20 +653,35 @@ ApplicationWindow {
                                     font.letterSpacing: -0.6
                                     Layout.fillWidth: true
                                 }
-                                CopyText {
+                                TextEdit {
+                                    id: address
+                                    objectName: "originalAddress"
                                     text: win.record.url || ""
                                     visible: !!text
+                                    readOnly: true
+                                    selectByMouse: true
+                                    textFormat: TextEdit.PlainText
                                     color: appTheme.colors.link
+                                    font.family: "Inter"
                                     font.pixelSize: 12
                                     Layout.fillWidth: true
-                                    wrapMode: Text.WrapAnywhere
+                                    wrapMode: TextEdit.WrapAnywhere
                                 }
                                 RowLayout {
                                     ActionButton {
-                                        text: qsTr("Open original")
-                                        glyph: "open"
+                                        objectName: "originalAction"
+                                        readonly property bool manual: !client.browserArguments(address.text).length
+                                        text: manual ? qsTr("Select URL") : qsTr("Open original")
+                                        glyph: manual ? "link" : "open"
                                         visible: !!win.record.url
-                                        onClicked: client.openUrl(win.record.url)
+                                        onClicked: {
+                                            if (manual) {
+                                                address.forceActiveFocus();
+                                                address.selectAll();
+                                            } else {
+                                                client.openUrl(win.record.url);
+                                            }
+                                        }
                                     }
                                     ActionButton {
                                         text: qsTr("Edit")

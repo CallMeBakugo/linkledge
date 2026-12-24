@@ -12,6 +12,8 @@ ColumnLayout {
         placeholderText: qsTr("Linkwarden server URL")
         text: client.server
         selectByMouse: true
+        onTextChanged: if (access)
+            access.clear()
         onAccepted: access.forceActiveFocus()
     }
     TextField {
