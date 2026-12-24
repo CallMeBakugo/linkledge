@@ -4,6 +4,10 @@ import QtQuick.Controls
 
 ColumnLayout {
     id: form
+    SessionFields {
+        id: credentials
+        fields: [access]
+    }
     spacing: 8
     TextField {
         id: host
@@ -13,7 +17,7 @@ ColumnLayout {
         text: client.server
         selectByMouse: true
         onTextChanged: if (access)
-            access.clear()
+            credentials.forget(access)
         onAccepted: access.forceActiveFocus()
     }
     TextField {
@@ -49,7 +53,7 @@ ColumnLayout {
     Connections {
         target: client
         function onSignedIn() {
-            access.clear();
+            credentials.forget(access);
         }
     }
 }

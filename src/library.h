@@ -20,7 +20,7 @@ class Library : public QAbstractListModel {
     Q_INVOKABLE void filter(QString query, int collection, QString tag, int order);
     Q_INVOKABLE QVariantMap at(int row) const;
     Q_INVOKABLE int rowForId(int id) const;
-    QList<int> ids() const { return entries.keys(); }
+    Q_INVOKABLE QList<int> ids() const { return entries.keys(); }
     Q_INVOKABLE QVariantMap byId(int id) const;
     void replace(const QJsonArray &rows);
     void append(const QJsonArray &rows);

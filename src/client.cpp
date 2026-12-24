@@ -60,7 +60,7 @@ QNetworkReply *Client::request(QString url, QString auth, QByteArray verb, QJson
     }
     connect(reply, &QNetworkReply::finished, this, [reply, cb = std::move(cb)] {
         reply->deleteLater();
-        auto obj = QJsonDocument::fromJson(reply->readAll()).object();
+        auto obj = reply->isOpen() ? QJsonDocument::fromJson(reply->readAll()).object() : QJsonObject{};
         int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         QString err;
         if (code >= 300 && code < 400)

@@ -41,14 +41,14 @@ Choose **Summarize** on a text copy to send the archived passages to the configu
 
 ## Run or install
 
-On Arch Linux, the build requires `qt6-base`, `qt6-declarative`, `qt6-svg`, `qtkeychain-qt6`, the Qt Quick PDF module (provided by `qt6-webengine` on Arch), `gcc`, and `make`. Install `qt6-wayland` for Wayland. Opening bookmark URLs launches `/usr/bin/brave-origin`. Linkledge follows the active Omarchy accent and corner radius, and ships English and Danish interface text.
+On Arch Linux, the build requires `qt6-base`, `qt6-declarative`, `qt6-svg`, `qtkeychain-qt6`, the Qt Quick PDF module (provided by `qt6-webengine` on Arch), `gcc`, and `make`. Install `qt6-wayland` for Wayland. **Open original** launches `/usr/bin/brave-origin` for plain web addresses. For URLs containing a query or fragment, **Select URL** highlights the address for manual copying so those values stay out of browser process arguments. Linkledge follows the active Omarchy accent and corner radius, and ships English and Danish interface text.
 
 ```sh
 bin/build
 ./build/linkledge
 ```
 
-`bin/package` produces the Arch package in `build/`. `bin/install` builds it and installs it with pacman. On other Linux distributions, use the equivalent Qt 6 and QtKeychain development packages and run `bin/build`.
+`bin/package` produces the Arch package in `build/`. `bin/install` builds it and installs it with pacman. For public downloads, use `bin/package-release`. It creates an unsigned package in `build/release/` without the build machine’s software inventory or local paths from `.BUILDINFO`. On other Linux distributions, use the equivalent Qt 6 and QtKeychain development packages and run `bin/build`.
 
 ## Keyboard
 

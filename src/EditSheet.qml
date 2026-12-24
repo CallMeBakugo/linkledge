@@ -4,6 +4,9 @@ import QtQuick.Layouts
 
 Sheet {
     id: editor
+    SessionFields {
+        fields: [url, titleInput, description, tagInput]
+    }
     heading: record.id ? qsTr("Edit bookmark") : qsTr("Add bookmark")
     desiredWidth: 590
     closePolicy: Popup.NoAutoClose

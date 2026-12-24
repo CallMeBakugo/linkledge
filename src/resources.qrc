@@ -17,6 +17,7 @@
 <file>ModelSheet.qml</file>
 <file>NavRow.qml</file>
 <file>Sheet.qml</file>
+<file>SessionFields.qml</file>
 <file>icons/back.svg</file>
 <file>icons/bookmark.svg</file>
 <file>icons/books.svg</file>

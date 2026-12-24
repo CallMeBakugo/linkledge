@@ -5,6 +5,9 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
+    SessionFields {
+        fields: [search, newFolder]
+    }
     visible: true
     width: 1190
     height: 760
@@ -529,7 +532,13 @@ ApplicationWindow {
                                     implicitWidth: 41
                                     implicitHeight: 43
                                     radius: appTheme.radius
-                                    readonly property int tint: (row.bookmark.domain || row.bookmark.displayTitle).length % 4
+                                    readonly property int tint: {
+                                        const label = row.bookmark.domain || row.bookmark.displayTitle;
+                                        let hash = 0;
+                                        for (let i = 0; i < label.length; ++i)
+                                            hash = (31 * hash + label.charCodeAt(i)) | 0;
+                                        return (hash >>> 0) % appTheme.colors.tileBackground.length;
+                                    }
                                     color: appTheme.colors.tileBackground[tint]
                                     Text {
                                         anchors.centerIn: parent

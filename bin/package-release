@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+stage=$(mktemp -d /tmp/linkledge.XXXXXXXX)
+trap 'rm -rf "$stage"' EXIT
+# Keep makepkg's local package inventory and build paths out of public downloads.
+packager='CallMeBakugo <265124916+CallMeBakugo@users.noreply.github.com>'
+TMPDIR=/tmp PKGDEST="$stage" PACKAGER="$packager" "$root/bin/package"
+cd "$stage"
+set -- linkledge-*.pkg.tar.zst
+test "$#" -eq 1 && test -f "$1" || exit 1
+bsdtar -xf "$1" .PKGINFO usr
+grep -Fxq "packager = $packager" .PKGINFO
+bsdtar --uid 0 --gid 0 -czf .MTREE --format=mtree \
+    --options='!all,use-set,type,uid,gid,mode,time,size,sha256,link' .PKGINFO usr
+touch -r .PKGINFO .MTREE
+bsdtar --uid 0 --gid 0 --uname root --gname root --zstd -cf public.pkg.tar.zst .MTREE .PKGINFO usr
+pacman -Qp public.pkg.tar.zst
+mkdir -p "$root/build/release"
+mv public.pkg.tar.zst "$root/build/release/$1"

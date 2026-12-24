@@ -4,6 +4,9 @@ import QtQuick.Layouts
 
 WorkspacePanel {
     id: room
+    SessionFields {
+        fields: [tagField]
+    }
     heading: qsTr("Filing inbox")
     glyph: "folder"
     canClose: !client.writing
@@ -19,8 +22,11 @@ WorkspacePanel {
     signal setupModel
     function populate() {
         const rows = [];
-        for (let i = 0; i < library.count; i++) {
-            const r = library.at(i);
+        const all = scope.currentIndex !== 2;
+        const ids = all ? Array.from(library.ids()).sort((a, b) => b - a) : [];
+        const count = all ? ids.length : library.count;
+        for (let i = 0; i < count; i++) {
+            const r = all ? library.byId(ids[i]) : library.at(i);
             if (scope.currentIndex === 0 && r.collectionName.toLowerCase() !== "unorganized")
                 continue;
             if (scope.currentIndex === 1 && r.tags.length)

@@ -28,6 +28,7 @@ for i, (title, domain, tag, fid) in enumerate(examples, 1):
 folders.append({"id":4,"ownerId":1,"name":"Unorganized"})
 for i in (1,2):
     rows[i]["collection"]=folders[3]
+rows[3]["tags"]=[]
 for i in (5,7):
     rows[i]["readable"]=f"archives/{i}_readability.json"
 rows[6]["monolith"]="archives/6.html"

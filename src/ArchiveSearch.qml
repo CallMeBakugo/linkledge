@@ -4,6 +4,9 @@ import QtQuick.Layouts
 
 WorkspacePanel {
     id: panel
+    SessionFields {
+        fields: [query, embedding]
+    }
     heading: qsTr("Search archives")
     glyph: "search"
     readonly property var archive: client.archive

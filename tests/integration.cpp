@@ -104,6 +104,12 @@ class Integration : public QObject {
         host->setProperty("text", "https://other.example");
         QVERIFY(access->property("text").toString().isEmpty());
         QVERIFY(!control("connectButton")->property("enabled").toBool());
+        auto verifyForgotten = [](QObject *field) {
+            QVERIFY(field->property("text").toString().isEmpty());
+            QVERIFY(!field->property("canUndo").toBool());
+            QVERIFY(!field->property("canRedo").toBool());
+        };
+        verifyForgotten(access);
         access->setProperty("text", "fresh");
         QVERIFY(control("connectButton")->property("enabled").toBool());
         host->setProperty("text", url);
@@ -153,6 +159,7 @@ class Integration : public QObject {
         QVERIFY(client.modelKeyFor(url + "/other/v1").isEmpty());
         endpoint->setProperty("text", "https://other.example/v1");
         QVERIFY(key->property("text").toString().isEmpty());
+        verifyForgotten(key);
         key->setProperty("text", "unsaved-token");
         QMetaObject::invokeMethod(sheet, "close");
         QTRY_VERIFY(!sheet->property("visible").toBool());
@@ -225,9 +232,24 @@ class Integration : public QObject {
             QTRY_VERIFY(!control(name)->property("visible").toBool());
         };
         QTRY_VERIFY(!win->property("dialogs").toBool());
+        lib.filter("", 1, "Research", 0);
+        QCOMPARE(lib.count(), 1);
         click("openFiling");
         QTRY_VERIFY(panelOpen("filingRoom"));
-        click("selectFiling");
+        auto room = control("filingRoom");
+        auto scope = control("filingScope");
+        auto selectScope = [&](int index) {
+            scope->setProperty("currentIndex", index);
+            QMetaObject::invokeMethod(room, "populate");
+            QMetaObject::invokeMethod(control("selectFiling"), "clicked");
+            return room->property("selectedIds").value<QJSValue>().toVariant().toList();
+        };
+        QCOMPARE(scope->property("currentIndex").toInt(), 0);
+        QCOMPARE(selectScope(1), QVariantList{3});
+        QCOMPARE(selectScope(2), QVariantList{7});
+        QCOMPARE(selectScope(0), QVariantList({2, 1}));
+        QCOMPARE(lib.count(), 1);
+        lib.filter("", 0, "", 0);
         click("suggestFiling");
         QTRY_VERIFY(control("acceptFiling")->property("enabled").toBool());
         QCOMPARE(lib.byId(2)["collectionName"].toString(), QString("Unorganized"));
@@ -346,11 +368,20 @@ class Integration : public QObject {
         QMetaObject::invokeMethod(sheet, "open");
         QTRY_VERIFY(sheet->property("opened").toBool());
         QCOMPARE(key->property("text").toString(), QString("model-token"));
+        search->setProperty("text", "private search");
+        control("newCollectionName")->setProperty("text", "private collection");
+        auto tag = control("tagInput");
+        tag->setProperty("text", "private tag");
+        QMetaObject::invokeMethod(tag, "clear"); // Already empty, but still undoable.
         client.logout();
+        verifyForgotten(key);
         QVERIFY(key->property("text").toString().isEmpty());
         client.login(url, "second-token", false);
         QTRY_VERIFY(client.connected() && !client.syncing());
         QVERIFY(client.modelKeyFor(url + "/v1").isEmpty());
+        for (auto field : {search, tag, control("newCollectionName"), control("archiveQuery"),
+                           control("filingTag"), control("bookmarkUrl"), control("description")})
+            verifyForgotten(field);
         fixture.terminate();
         fixture.waitForFinished();
     }

@@ -4,6 +4,10 @@ import QtQuick.Layouts
 
 Sheet {
     id: sheet
+    SessionFields {
+        id: credentials
+        fields: [key, base, name]
+    }
     heading: qsTr("LM Studio")
     property var choices: []
     onAboutToShow: {
@@ -13,7 +17,7 @@ Sheet {
         choices = [];
     }
     onClosed: {
-        key.clear();
+        credentials.forget(key);
         client.cancelAI();
     }
     CopyText {
@@ -26,7 +30,7 @@ Sheet {
         placeholderText: qsTr("Model server URL")
         Layout.fillWidth: true
         selectByMouse: true
-        onTextChanged: key.clear()
+        onTextChanged: credentials.forget(key)
         onTextEdited: {
             sheet.choices = [];
             client.cancelAI();
@@ -78,9 +82,6 @@ Sheet {
     }
     Connections {
         target: client
-        function onSignedOut() {
-            key.clear();
-        }
         function onModelsFound(names) {
             sheet.choices = names;
             if (names.length && names.indexOf(name.text) < 0)
